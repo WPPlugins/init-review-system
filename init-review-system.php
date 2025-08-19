@@ -3,7 +3,7 @@
  * Plugin Name: Init Review System
  * Plugin URI: https://inithtml.com/plugin/init-review-system/
  * Description: Add a simple and flexible star rating system with schema support, REST API, shortcode display, and localStorage tracking.
- * Version: 1.2
+ * Version: 1.2.1
  * Author: Init HTML
  * Author URI: https://inithtml.com/
  * Text Domain: init-review-system
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'INIT_PLUGIN_SUITE_RS_VERSION',        '1.2' );
+define( 'INIT_PLUGIN_SUITE_RS_VERSION',        '1.2.1' );
 define( 'INIT_PLUGIN_SUITE_RS_SLUG',           'init-review-system' );
 define( 'INIT_PLUGIN_SUITE_RS_OPTION',         'init_plugin_suite_review_system_settings' );
 define( 'INIT_PLUGIN_SUITE_RS_NAMESPACE',      'initrsys/v1' );

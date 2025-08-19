@@ -1,5 +1,5 @@
 <?php
-defined('ABSPATH') || exit;
+defined( 'ABSPATH' ) || exit;
 
 // Tạo table review nhiều tiêu chí
 function init_plugin_suite_review_system_maybe_create_criteria_review_table() {
