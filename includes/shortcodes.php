@@ -230,7 +230,7 @@ add_action( 'admin_enqueue_scripts', function ( $hook ) {
         return;
     }
 
-    if ( $hook !== 'settings_page_' . INIT_PLUGIN_SUITE_RS_SLUG ) {
+    if ( $hook !== 'toplevel_page_' . INIT_PLUGIN_SUITE_RS_SLUG ) {
         return;
     }
 
@@ -254,7 +254,7 @@ add_action( 'admin_enqueue_scripts', function ( $hook ) {
                 'shortcode_preview' => __( 'Shortcode Preview', 'init-review-system' ),
                 'shortcode_builder' => __( 'Shortcode Builder', 'init-review-system' ),
                 'init_review_score' => __( 'Review Score', 'init-review-system' ),
-                'init_review_system'=> __( 'Review System', 'init-review-system' ),
+                'init_review_system'=> __( 'Init Review System', 'init-review-system' ),
                 'icon'              => __( 'Show Icon', 'init-review-system' ),
                 'schema'            => __( 'Enable Schema.org', 'init-review-system' ),
                 'class'             => __( 'Custom Class', 'init-review-system' ),
