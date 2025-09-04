@@ -1,10 +1,10 @@
 === Init Review System – Reactions, Multi-Criteria, Guest-Friendly ===
 Contributors: brokensmile.2103  
-Tags: review, rating, vote, schema, multi-criteria  
+Tags: review, rating, vote, reaction, schema
 Requires at least: 5.5  
 Tested up to: 6.8  
 Requires PHP: 7.4  
-Stable tag: 1.5
+Stable tag: 1.6
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html  
 
@@ -14,7 +14,7 @@ Fast 5-star rating plugin with schema, REST API, shortcode control, localStorage
 
 **Init Review System** adds a clean and customizable 5-star rating system to your WordPress site. Votes are stored via REST API, tracked with `localStorage`, and the average score is auto-calculated and optionally displayed with schema markup.
 
-Built to be lightweight, developer-friendly, and easy to integrate into any theme or custom UI.
+Built to be lightweight, developer-friendly, and easy to integrate into any theme or custom UI. Now with **multi-criteria reviews** and an **emoji reactions system** for richer user interaction.
 
 This plugin is part of the [Init Plugin Suite](https://en.inithtml.com/init-plugin-suite-minimalist-powerful-and-free-wordpress-plugins/) — a collection of minimalist, fast, and developer-focused tools for WordPress.
 
@@ -24,6 +24,7 @@ GitHub repository: [https://github.com/brokensmile2103/init-review-system](https
 
 - 5-star voting via frontend
 - **NEW: Multi-criteria review support**
+- **NEW: Emoji Reactions with Login Enforcement**
 - Average score display
 - Optional login requirement
 - Optional strict IP checking
@@ -36,6 +37,10 @@ GitHub repository: [https://github.com/brokensmile2103/init-review-system](https
 
 - 5-star rating system
 - Multi-criteria review scoring (up to 5 custom criteria)
+- Emoji-based reactions bar with live counts (requires login)
+- REST API endpoint for reactions: `/wp-json/initrsys/v1/reactions/toggle`
+- Reactions stored in both post meta and dedicated user↔post mapping table
+- Accessibility-ready with `aria-pressed` + `aria-live` updates
 - Shortcode-based integration
 - Auto-insert blocks before/after content or comments
 - Optional login + IP check to prevent abuse
@@ -71,6 +76,14 @@ Attributes:
 - `class`: Custom CSS class
 - `schema`: `true|false` – Output schema markup (default: false)
 - `per_page`: Number of reviews to show (default: 0 = all)
+
+=== [init_reactions] ===
+Displays emoji reactions bar under a post.
+
+Attributes:
+- `id`: Post ID (default: current post)
+- `class`: Custom CSS class
+- `require_login`: Always true (login required)
 
 == Filters for Developers ==
 
@@ -136,6 +149,7 @@ Customize the meta key used for storing reaction counts.
 1. **Plugin Settings Page** – Configure general options like login requirement, IP restriction, auto-display position, and up to 5 custom criteria fields.
 2. **Single-Star Rating Display** – Star-based rating shown on a post with average score and vote count.
 3. **Multi-Criteria Review Display** – Frontend layout showing score breakdown per criteria and full user review content.
+4. **Reactions Bar** – Emoji-based reactions under the post, showing total counts, current user reaction highlight, and requiring login to interact.
 
 == Installation ==
 
@@ -162,7 +176,19 @@ No. The plugin currently supports only a 5-star scale.
 
 == Changelog ==
 
-= 1.5 – September 2, 2025 =
+= 1.6 – September 2, 2025 =
+- Reactions endpoint `/reactions/toggle` now **requires login**: enforced `is_user_logged_in()` and nonce validation
+- Updated REST API registration: `permission_callback` for `/reactions/toggle` now only allows logged-in users
+- Shortcode `[init_reactions]` updated: `require_login` is always `true`, ensuring consistent frontend behavior
+- Improved JS logic: 
+  - Removed guest/localStorage fallback (no more anonymous reactions)
+  - Preserved initial `disabled` state for buttons; guest users always see counts but cannot interact
+  - Fixed bug where guest buttons could be re-enabled after API calls
+- CSS adjustments: new `.is-disabled` style keeps emoji + counts **fully visible**, while visually indicating login requirement
+- Enhanced accessibility: reaction buttons now toggle `aria-pressed` accurately and support `is-active` state for current user reaction
+- Code cleanup: removed obsolete guest handling code paths and simplified state management
+
+= 1.5 – September 1, 2025 =
 - Enhanced Reactions System with **total reactions counter** displayed under “What do you think?”
 - Added unique `id` for total counter span (`irs-total-reactions-{post_id}`) to support JS live updates
 - Updated JavaScript: total reaction count now updates instantly when users toggle reactions
@@ -171,7 +197,7 @@ No. The plugin currently supports only a 5-star scale.
 - Improved accessibility: total reactions wrapped with `aria-live="polite"` for screen reader updates
 - Minor code cleanups and consistency improvements
 
-= 1.4 – September 1, 2025 =
+= 1.4 – August 31, 2025 =
 - Introduced **Reactions System**: emoji-based reactions (👍 😄 😍 😯 😠 😢)
 - Added shortcode + template for reactions bar
 - Reactions stored in both post meta (counts) and dedicated `init_reactions` table (user↔post map)
