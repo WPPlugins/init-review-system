@@ -4,7 +4,7 @@ Tags: review, rating, vote, reaction, schema
 Requires at least: 5.5  
 Tested up to: 6.8  
 Requires PHP: 7.4  
-Stable tag: 1.6
+Stable tag: 1.7
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html  
 
@@ -114,6 +114,16 @@ Force login for submitting reviews, even if disabled in settings.
 **Applies to:** REST `/submit-criteria-review`  
 **Params:** `bool $require_login`
 
+**`init_plugin_suite_review_system_min_len_for_ws_check`**  
+Adjust minimum length threshold for triggering no-whitespace check.  
+**Applies to:** Backend + JS precheck  
+**Params:** `int $threshold` (default `20`)
+
+**`init_plugin_suite_review_system_repetition_threshold`**  
+Adjust repetition threshold for detecting excessive word repetition.  
+**Applies to:** Backend + JS precheck  
+**Params:** `int $threshold` (default `8`)
+
 **`init_plugin_suite_review_system_schema_type`**  
 Customize schema.org type (e.g., `Book`, `Product`, `Course`).  
 **Applies to:** Shortcode output  
@@ -175,6 +185,13 @@ Yes. You can define up to 5 custom criteria and show them using the provided sho
 No. The plugin currently supports only a 5-star scale.
 
 == Changelog ==
+
+= 1.7 – September 13, 2025 =
+- Added content moderation: banned words, banned phrases, no-whitespace, excessive repetition
+- New settings: enable JS precheck (optional), manage banned words/phrases in textarea fields
+- Improved modal UX: must rate all required criteria, inline error/success messages under submit button
+- JavaScript updated: i18n error mapping, client-side prechecks, red outline highlight for missing scores
+- CSS enhancements: `.init-review-inline-msg` for messages, `.init-review-criteria-error` for criteria validation (with dark mode support)
 
 = 1.6 – September 2, 2025 =
 - Reactions endpoint `/reactions/toggle` now **requires login**: enforced `is_user_logged_in()` and nonce validation
