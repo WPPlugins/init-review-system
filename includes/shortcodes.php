@@ -110,7 +110,7 @@ add_shortcode( 'init_review_score', function( $atts ) {
 
         $output .= $icon_svg;
     }
-    $output .= esc_html( number_format( $score, 1 ) );
+    $output .= esc_html( number_format_i18n( $score, 1 ) );
     if ( $sub ) {
         $output .= '<sub>/5</sub>';
     }
@@ -159,7 +159,7 @@ add_shortcode( 'init_review_system', function( $atts ) {
 
     // Info
     $output .= '<div class="init-review-info">';
-    $output .= '<strong>' . esc_html( number_format( $score, 1 ) ) . '</strong><sub>/5</sub>';
+    $output .= '<strong>' . esc_html( number_format_i18n( $score, 1 ) ) . '</strong><sub>/5</sub>';
     $output .= ' (' . esc_html( number_format_i18n( $total ) ) . ')';
     $output .= '</div>';
 
