@@ -1,1 +1,175 @@
-(function(o){"use strict";const s=o.element.createElement,a=o.element.Fragment,{__:n}=o.i18n,{registerBlockType:l}=o.blocks,{InspectorControls:v,useBlockProps:m}=o.blockEditor,{PanelBody:w,TextControl:b,ToggleControl:h}=o.components,p=o.serverSideRender;function C(i,e){const t=parseInt(i,10);return isNaN(t)?e:t}function I(){return!o.data||!o.data.select||!o.data.select("core/editor")?0:o.data.select("core/editor").getCurrentPostId()||0}function d(i,e){return s(b,{label:n("Post ID (0 = current post)","init-review-system"),type:"number",value:i.postId,onChange:function(t){e({postId:C(t,0)})}})}function y(i,e){return s(b,{label:n("Custom CSS class","init-review-system"),value:i.htmlClass,onChange:function(t){e({htmlClass:t})}})}function c(i,e,t,r){return s(h,{label:i,checked:!!e[r],onChange:function(u){const S={};S[r]=u,t(S)}})}function g(i,e,t){const r=Object.assign({},e);return r.postId||(r.postId=I()),s("div",t,s(p,{block:i,attributes:r}))}function f(){return null}l("init-review-system/review-score",{edit:function(i){const e=i.attributes,t=i.setAttributes,r=m();return s(a,{},s(v,{},s(w,{title:n("Review Score Settings","init-review-system"),initialOpen:!0},d(e,t),c(n("Show Star Icon","init-review-system"),e,t,"showIcon"),c(n('Show "/5" Suffix',"init-review-system"),e,t,"showSub"),c(n("Show Review Count","init-review-system"),e,t,"showCount"),c(n("Hide If No Reviews","init-review-system"),e,t,"hideIfEmpty"),y(e,t))),g("init-review-system/review-score",e,r))},save:f}),l("init-review-system/review-system",{edit:function(i){const e=i.attributes,t=i.setAttributes,r=m();return s(a,{},s(v,{},s(w,{title:n("Review Widget Settings","init-review-system"),initialOpen:!0},d(e,t),c(n("Output Schema.org Markup","init-review-system"),e,t,"showSchema"),y(e,t))),g("init-review-system/review-system",e,r))},save:f}),l("init-review-system/review-criteria",{edit:function(i){const e=i.attributes,t=i.setAttributes,r=m();return s(a,{},s(v,{},s(w,{title:n("Review Criteria Settings","init-review-system"),initialOpen:!0},d(e,t),s(b,{label:n("Reviews Per Page (0 = all)","init-review-system"),type:"number",value:e.perPage,onChange:function(u){t({perPage:C(u,0)})}}),s(b,{label:n("Page Number","init-review-system"),type:"number",value:e.paged,onChange:function(u){t({paged:C(u,1)})}}),c(n("Output Schema.org Markup","init-review-system"),e,t,"showSchema"),y(e,t))),g("init-review-system/review-criteria",e,r))},save:f}),l("init-review-system/reactions",{edit:function(i){const e=i.attributes,t=i.setAttributes,r=m();return s(a,{},s(v,{},s(w,{title:n("Reactions Settings","init-review-system"),initialOpen:!0},d(e,t),c(n("Load CSS","init-review-system"),e,t,"loadCss"),y(e,t))),g("init-review-system/reactions",e,r))},save:f})})(window.wp);
+// === Init Review System — Block Editor integration ===
+// Vanilla JS, không cần build step. Cả 4 block đều là dynamic block (render
+// bằng PHP qua render.php), editor chỉ hiển thị preview qua ServerSideRender.
+( function ( wp ) {
+    'use strict';
+
+    const el = wp.element.createElement;
+    const Fragment = wp.element.Fragment;
+    const { __ } = wp.i18n;
+    const { registerBlockType } = wp.blocks;
+    const { InspectorControls, useBlockProps } = wp.blockEditor;
+    const { PanelBody, TextControl, ToggleControl } = wp.components;
+    const ServerSideRender = wp.serverSideRender;
+
+    function toInt( value, fallback ) {
+        const n = parseInt( value, 10 );
+        return isNaN( n ) ? fallback : n;
+    }
+
+    // ID bài đang soạn — dùng cho preview khi block để postId = 0.
+    function getCurrentPostId() {
+        if ( ! wp.data || ! wp.data.select || ! wp.data.select( 'core/editor' ) ) {
+            return 0;
+        }
+        return wp.data.select( 'core/editor' ).getCurrentPostId() || 0;
+    }
+
+    function postIdControl( attributes, setAttributes ) {
+        return el( TextControl, {
+            label: __( 'Post ID (0 = current post)', 'init-review-system' ),
+            type: 'number',
+            value: attributes.postId,
+            onChange: function ( value ) {
+                setAttributes( { postId: toInt( value, 0 ) } );
+            },
+        } );
+    }
+
+    function classControl( attributes, setAttributes ) {
+        return el( TextControl, {
+            label: __( 'Custom CSS class', 'init-review-system' ),
+            value: attributes.htmlClass,
+            onChange: function ( value ) {
+                setAttributes( { htmlClass: value } );
+            },
+        } );
+    }
+
+    function toggleControl( label, attributes, setAttributes, key ) {
+        return el( ToggleControl, {
+            label: label,
+            checked: !! attributes[ key ],
+            onChange: function ( value ) {
+                const next = {};
+                next[ key ] = value;
+                setAttributes( next );
+            },
+        } );
+    }
+
+    function preview( blockName, attributes, blockProps ) {
+        const previewAttributes = Object.assign( {}, attributes );
+        if ( ! previewAttributes.postId ) {
+            previewAttributes.postId = getCurrentPostId();
+        }
+
+        return el( 'div', blockProps, el( ServerSideRender, {
+            block: blockName,
+            attributes: previewAttributes,
+        } ) );
+    }
+
+    function save() {
+        return null;
+    }
+
+    registerBlockType( 'init-review-system/review-score', {
+        edit: function ( props ) {
+            const attributes = props.attributes;
+            const setAttributes = props.setAttributes;
+            const blockProps = useBlockProps();
+
+            return el( Fragment, {},
+                el( InspectorControls, {},
+                    el( PanelBody, { title: __( 'Review Score Settings', 'init-review-system' ), initialOpen: true },
+                        postIdControl( attributes, setAttributes ),
+                        toggleControl( __( 'Show Star Icon', 'init-review-system' ), attributes, setAttributes, 'showIcon' ),
+                        toggleControl( __( 'Show "/5" Suffix', 'init-review-system' ), attributes, setAttributes, 'showSub' ),
+                        toggleControl( __( 'Show Review Count', 'init-review-system' ), attributes, setAttributes, 'showCount' ),
+                        toggleControl( __( 'Hide If No Reviews', 'init-review-system' ), attributes, setAttributes, 'hideIfEmpty' ),
+                        classControl( attributes, setAttributes )
+                    )
+                ),
+                preview( 'init-review-system/review-score', attributes, blockProps )
+            );
+        },
+        save: save,
+    } );
+
+    registerBlockType( 'init-review-system/review-system', {
+        edit: function ( props ) {
+            const attributes = props.attributes;
+            const setAttributes = props.setAttributes;
+            const blockProps = useBlockProps();
+
+            return el( Fragment, {},
+                el( InspectorControls, {},
+                    el( PanelBody, { title: __( 'Review Widget Settings', 'init-review-system' ), initialOpen: true },
+                        postIdControl( attributes, setAttributes ),
+                        toggleControl( __( 'Output Schema.org Markup', 'init-review-system' ), attributes, setAttributes, 'showSchema' ),
+                        classControl( attributes, setAttributes )
+                    )
+                ),
+                preview( 'init-review-system/review-system', attributes, blockProps )
+            );
+        },
+        save: save,
+    } );
+
+    registerBlockType( 'init-review-system/review-criteria', {
+        edit: function ( props ) {
+            const attributes = props.attributes;
+            const setAttributes = props.setAttributes;
+            const blockProps = useBlockProps();
+
+            return el( Fragment, {},
+                el( InspectorControls, {},
+                    el( PanelBody, { title: __( 'Review Criteria Settings', 'init-review-system' ), initialOpen: true },
+                        postIdControl( attributes, setAttributes ),
+                        el( TextControl, {
+                            label: __( 'Reviews Per Page (0 = all)', 'init-review-system' ),
+                            type: 'number',
+                            value: attributes.perPage,
+                            onChange: function ( value ) {
+                                setAttributes( { perPage: toInt( value, 0 ) } );
+                            },
+                        } ),
+                        el( TextControl, {
+                            label: __( 'Page Number', 'init-review-system' ),
+                            type: 'number',
+                            value: attributes.paged,
+                            onChange: function ( value ) {
+                                setAttributes( { paged: toInt( value, 1 ) } );
+                            },
+                        } ),
+                        toggleControl( __( 'Output Schema.org Markup', 'init-review-system' ), attributes, setAttributes, 'showSchema' ),
+                        classControl( attributes, setAttributes )
+                    )
+                ),
+                preview( 'init-review-system/review-criteria', attributes, blockProps )
+            );
+        },
+        save: save,
+    } );
+
+    registerBlockType( 'init-review-system/reactions', {
+        edit: function ( props ) {
+            const attributes = props.attributes;
+            const setAttributes = props.setAttributes;
+            const blockProps = useBlockProps();
+
+            return el( Fragment, {},
+                el( InspectorControls, {},
+                    el( PanelBody, { title: __( 'Reactions Settings', 'init-review-system' ), initialOpen: true },
+                        postIdControl( attributes, setAttributes ),
+                        toggleControl( __( 'Load CSS', 'init-review-system' ), attributes, setAttributes, 'loadCss' ),
+                        classControl( attributes, setAttributes )
+                    )
+                ),
+                preview( 'init-review-system/reactions', attributes, blockProps )
+            );
+        },
+        save: save,
+    } );
+} )( window.wp );

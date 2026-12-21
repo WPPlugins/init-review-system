@@ -1,1 +1,164 @@
-(function(){"use strict";function c(e,t){return Array.prototype.slice.call((t||document).querySelectorAll(e))}function y(e){try{return new Intl.NumberFormat().format(e)}catch{return String(e)}}function g(){return typeof window<"u"&&(window.InitReviewSystemData||window.InitReviewReactionsData)||{}}var f=Object.prototype.hasOwnProperty,a=Object.create(null),h=Object.create(null),d=!1;function E(e){return c('.init-reaction-bar[data-post-id="'+e+'"]')}function u(e,t,i){E(e).forEach(function(A){c(".init-rx",A).forEach(function(s){var v=s.getAttribute("data-rx"),w=s.querySelector(".rx-count");w&&t[v]!==void 0&&(w.textContent=y(t[v]));var m=v===i;s.classList.toggle("is-active",m),s.classList.toggle("active",m),s.setAttribute("aria-pressed",m?"true":"false")})});var r=0;for(var n in t)f.call(t,n)&&(r+=parseInt(t[n]||0,10));var o=document.getElementById("irs-total-reactions-"+e);o&&(o.textContent=y(r))}function S(e){var t=g();!t.rest_url||h[e]||(h[e]=!0,fetch(t.rest_url+"/reactions/summary?post_id="+e,{credentials:"same-origin"}).then(function(i){return i.json()}).then(function(i){if(i&&i.success){var r=f.call(i,"user_reaction")&&i.user_reaction?i.user_reaction:a[e]||"";a[e]=r,u(e,i.counts||{},r)}}).catch(function(){u(e,{},a[e]||"")}))}function _(e,t){var i=g();if(!(!i.rest_url||d)){d=!0;var r=c('.init-reaction-bar[data-post-id="'+e+'"] .init-rx');r.forEach(function(n){n.classList.add("is-busy"),n.disabled=!0}),fetch(i.rest_url+"/reactions/toggle",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-WP-Nonce":i.nonce||""},body:JSON.stringify({post_id:e,reaction:t})}).then(function(n){return n.json()}).then(function(n){if(n&&n.success){var o=f.call(n,"user_reaction")&&n.user_reaction||"";a[e]=o,u(e,n.counts||{},o)}}).catch(function(n){console.error("[IRS][reactions] toggle error:",n)}).finally(function(){d=!1,r.forEach(function(n){n.classList.remove("is-busy"),n.dataset.initialDisabled!=="1"&&(n.disabled=!1)})})}}function b(e){if(e.dataset.irsBound!=="1"){e.dataset.irsBound="1";var t=parseInt(e.getAttribute("data-post-id")||"0",10);t&&(a[t]=e.getAttribute("data-user-rx")||a[t]||"",u(t,{},a[t]),S(t),c(".init-rx",e).forEach(function(i){i.dataset.initialDisabled=i.disabled?"1":"0",i.addEventListener("click",function(){if(!i.disabled){var r=i.getAttribute("data-rx");r&&_(t,r)}})}))}}function l(e){c(".init-reaction-bar",e&&e.querySelectorAll?e:document).forEach(b)}window.initReviewSystemReactions=l,document.readyState==="loading"?document.addEventListener("DOMContentLoaded",function(){l()}):l(),document.addEventListener("init-review-system:reactions-loaded",function(){l()})})();
+// === Init Review System — Reactions bar ===
+// v2.0.1:
+// - Khởi tạo được cả khi script bị defer/delay (DOMContentLoaded đã qua).
+// - Nhiều thanh reactions cùng một bài chỉ gọi /reactions/summary MỘT lần.
+// - Mỗi thanh chỉ được gắn event 1 lần; có thể khởi tạo lại cho nội dung
+//   chèn động bằng window.initReviewSystemReactions() hoặc CustomEvent
+//   'init-review-system:reactions-loaded' trên document.
+(function () {
+    'use strict';
+
+    function $all(selector, root) {
+        return Array.prototype.slice.call((root || document).querySelectorAll(selector));
+    }
+
+    function formatNumber(n) {
+        try {
+            return new Intl.NumberFormat().format(n);
+        } catch (e) {
+            return String(n);
+        }
+    }
+
+    function getConfig() {
+        return (typeof window !== 'undefined' && (window.InitReviewSystemData || window.InitReviewReactionsData)) || {};
+    }
+
+    var hasOwn = Object.prototype.hasOwnProperty;
+    var userReaction = Object.create(null); // postId => slug hiện tại của user.
+    var summaryRequested = Object.create(null); // postId => true khi đã gọi summary.
+    var isBusy = false;
+
+    function barsOf(postId) {
+        return $all('.init-reaction-bar[data-post-id="' + postId + '"]');
+    }
+
+    // Cập nhật số đếm + trạng thái active cho mọi thanh của một bài viết.
+    function render(postId, counts, currentRx) {
+        barsOf(postId).forEach(function (bar) {
+            $all('.init-rx', bar).forEach(function (btn) {
+                var key = btn.getAttribute('data-rx');
+                var countEl = btn.querySelector('.rx-count');
+                if (countEl && counts[key] !== undefined) {
+                    countEl.textContent = formatNumber(counts[key]);
+                }
+
+                var active = key === currentRx;
+                btn.classList.toggle('is-active', active);
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+        });
+
+        var total = 0;
+        for (var k in counts) {
+            if (hasOwn.call(counts, k)) {
+                total += parseInt(counts[k] || 0, 10);
+            }
+        }
+
+        var totalEl = document.getElementById('irs-total-reactions-' + postId);
+        if (totalEl) {
+            totalEl.textContent = formatNumber(total);
+        }
+    }
+
+    // Lấy số đếm mới nhất (bỏ qua page cache) + reaction hiện tại của user.
+    function fetchSummary(postId) {
+        var cfg = getConfig();
+        if (!cfg.rest_url || summaryRequested[postId]) return;
+        summaryRequested[postId] = true;
+
+        fetch(cfg.rest_url + '/reactions/summary?post_id=' + postId, { credentials: 'same-origin' })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                if (data && data.success) {
+                    var rx = hasOwn.call(data, 'user_reaction') && data.user_reaction
+                        ? data.user_reaction
+                        : (userReaction[postId] || '');
+                    userReaction[postId] = rx;
+                    render(postId, data.counts || {}, rx);
+                }
+            })
+            .catch(function () {
+                render(postId, {}, userReaction[postId] || '');
+            });
+    }
+
+    function toggle(postId, reaction) {
+        var cfg = getConfig();
+        if (!cfg.rest_url || isBusy) return;
+        isBusy = true;
+
+        var buttons = $all('.init-reaction-bar[data-post-id="' + postId + '"] .init-rx');
+        buttons.forEach(function (btn) {
+            btn.classList.add('is-busy');
+            btn.disabled = true;
+        });
+
+        fetch(cfg.rest_url + '/reactions/toggle', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-WP-Nonce': cfg.nonce || ''
+            },
+            body: JSON.stringify({ post_id: postId, reaction: reaction })
+        })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                if (data && data.success) {
+                    var rx = (hasOwn.call(data, 'user_reaction') && data.user_reaction) || '';
+                    userReaction[postId] = rx;
+                    render(postId, data.counts || {}, rx);
+                }
+            })
+            .catch(function (err) {
+                console.error('[IRS][reactions] toggle error:', err);
+            })
+            .finally(function () {
+                isBusy = false;
+                buttons.forEach(function (btn) {
+                    btn.classList.remove('is-busy');
+                    if (btn.dataset.initialDisabled !== '1') {
+                        btn.disabled = false;
+                    }
+                });
+            });
+    }
+
+    function initBar(bar) {
+        if (bar.dataset.irsBound === '1') return;
+        bar.dataset.irsBound = '1';
+
+        var postId = parseInt(bar.getAttribute('data-post-id') || '0', 10);
+        if (!postId) return;
+
+        userReaction[postId] = bar.getAttribute('data-user-rx') || userReaction[postId] || '';
+        render(postId, {}, userReaction[postId]);
+        fetchSummary(postId);
+
+        $all('.init-rx', bar).forEach(function (btn) {
+            btn.dataset.initialDisabled = btn.disabled ? '1' : '0';
+            btn.addEventListener('click', function () {
+                if (btn.disabled) return;
+                var rx = btn.getAttribute('data-rx');
+                if (rx) toggle(postId, rx);
+            });
+        });
+    }
+
+    function initAll(root) {
+        $all('.init-reaction-bar', root && root.querySelectorAll ? root : document).forEach(initBar);
+    }
+
+    window.initReviewSystemReactions = initAll;
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { initAll(); });
+    } else {
+        initAll();
+    }
+
+    document.addEventListener('init-review-system:reactions-loaded', function () { initAll(); });
+})();

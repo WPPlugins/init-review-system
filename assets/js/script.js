@@ -1,5 +1,738 @@
-function initReviewSystemOnReady(e){document.readyState==="loading"?document.addEventListener("DOMContentLoaded",e):e()}const initReviewSystemStorage={get(e){try{return window.localStorage.getItem(e)}catch{return null}},set(e,t){try{window.localStorage.setItem(e,t)}catch{}},remove(e){try{window.localStorage.removeItem(e)}catch{}}};function initReviewSystemBindOnce(e,t){if(!e)return!1;const r="irsBound"+t;return e.dataset[r]==="1"?!1:(e.dataset[r]="1",!0)}function initReviewSystemVoteBlocks(e){(e||document).querySelectorAll(".init-review-system").forEach(t=>{initReviewSystemBindOnce(t,"Vote")&&initReviewSystemVoteBlock(t)})}function initReviewSystemVoteBlock(e){const t=parseInt(e.dataset.postId,10),r=e.querySelectorAll(".star"),i=e.querySelector(".init-review-info"),n=`init_review_voted_${t}`,d=!!(window.InitReviewSystemData&&InitReviewSystemData.double_click_to_rate);let f=!!initReviewSystemStorage.get(n),a=getAverageScore(i),c=!1,l=null,s=0,o=null;const u=2200,m=()=>{l=null,s=0,o&&(clearTimeout(o),o=null)};highlightStars(r,Math.round(a)),canVote(f)||(e.classList.add("init-review-disabled"),disableStars(r)),r.forEach(y=>{const p=parseInt(y.dataset.value,10);y.addEventListener("mouseenter",()=>{l===null&&highlightStars(r,p,"hovering")}),y.addEventListener("mouseleave",()=>{l===null&&(clearStars(r,"hovering"),highlightStars(r,Math.round(a),"active"))}),y.addEventListener("click",()=>{if(!(!canVote(f)||c)){if(d){const v=Date.now();if(l!==p||v-s>u){l=p,s=v,clearStars(r,"hovering"),clearStars(r,"active"),highlightStars(r,p,"hovering"),o&&clearTimeout(o),o=setTimeout(()=>{m(),clearStars(r,"hovering"),highlightStars(r,Math.round(a),"active")},u);return}m(),clearStars(r,"hovering")}c=!0,submitVote(t,p,r,e,i,n,{onSuccess:v=>{a=v,f=!0,m(),clearStars(r,"hovering")},onFinally:()=>{c=!1}})}})})}function submitVote(e,t,r,i,n,d,f={}){const{onSuccess:a,onError:c,onFinally:l}=f,s=window.InitReviewSystemData||{};fetch(`${s.rest_url}/vote`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-WP-Nonce":s.nonce||""},body:JSON.stringify({post_id:e,score:t})}).then(async o=>{const u=await o.json().catch(()=>({}));if(!o.ok||!u.success){if(u?.code==="duplicate_ip"||o.status===429){initReviewSystemStorage.set(d,t),highlightStars(r,t),disableStars(r),i.classList.add("init-review-disabled"),typeof a=="function"&&a(getAverageScore(n));return}console.warn("[InitReviewSystem] Vote failed:",u),typeof c=="function"&&c(u);return}const m=parseFloat(u.score)||0;initReviewSystemStorage.set(d,t),n&&(n.innerHTML=`<strong>${m.toFixed(1)}</strong><sub>/5</sub> (${escapeHtml(u.total_votes)})`),highlightStars(r,Math.round(m)),disableStars(r),i.classList.add("init-review-disabled"),typeof a=="function"&&a(m)}).catch(o=>{console.error("[InitReviewSystem] API error:",o),typeof c=="function"&&c(o)}).finally(()=>{typeof l=="function"&&l()})}function canVote(e){const t=window.InitReviewSystemData||{};return!(e||t.require_login&&!t.is_logged_in)}function getAverageScore(e){if(!e)return 0;const t=e.textContent.trim().match(/^([\d.]+)/);return t?parseFloat(t[1]):0}function highlightStars(e,t,r="active"){e.forEach(i=>{const n=parseInt(i.dataset.value,10);i.classList.toggle(r,n<=t)})}function clearStars(e,t="active"){e.forEach(r=>r.classList.remove(t))}function disableStars(e){e.forEach(t=>{t.style.pointerEvents="none"})}async function initReviewSystemVerifyGuestReview(e,t,r){try{const i=`${e.rest_url}/criteria-review-status?post_id=${encodeURIComponent(t)}&review_id=${encodeURIComponent(r)}`,n=await fetch(i,{credentials:"same-origin"});return n.ok?!!(await n.json())?.exists:null}catch{return null}}function initReviewSystemCriteriaModal(){const e=document.getElementById("init-review-modal"),t=document.querySelector(".init-review-open-modal"),r=document.querySelector(".init-review-criteria-summary"),i=r?.dataset.postId,n=`init_criteria_reviewed_${i}`,d=window.InitReviewSystemData||{},f=!!d.is_logged_in;t&&t.dataset.irsServerLocked===void 0&&(t.dataset.irsServerLocked=t.hasAttribute("disabled")?"1":"0");const a=t?.dataset.irsServerLocked==="1",c=()=>{t?.classList.add("is-disabled"),t?.setAttribute("disabled","disabled")},l=()=>{t?.classList.remove("is-disabled"),t?.removeAttribute("disabled")};if(f)initReviewSystemStorage.remove(n);else if(!a&&i){const s=initReviewSystemStorage.get(n);s&&/^\d+$/.test(s)?(c(),initReviewSystemVerifyGuestReview(d,i,s).then(o=>{o===!1&&(initReviewSystemStorage.remove(n),l())})):s&&initReviewSystemStorage.remove(n)}initReviewSystemBindOnce(t,"Open")&&t.addEventListener("click",()=>{if(t.hasAttribute("disabled"))return;const s=document.getElementById("init-review-modal");s?.classList.add("is-active"),clearInlineMsg(s?.querySelector(".init-review-modal-form"))}),initReviewSystemBindOnce(e,"Modal")&&initReviewSystemBindModal(e),initReviewSystemBindOnce(document.documentElement,"Escape")&&document.addEventListener("keydown",function(s){s.key==="Escape"&&document.querySelectorAll(".init-review-modal.is-active").forEach(o=>o.classList.remove("is-active"))}),applyInitReviewTheme(r,e)}function applyInitReviewTheme(e,t){let i=(window.InitPluginSuiteReviewSystemConfig||{}).theme;if(!i||i==="auto"){const n=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches),d=initReviewSystemStorage.get("darkMode");i=d==="true"||d===null&&n?"dark":"light"}i==="dark"&&(e?.classList.add("dark"),t?.classList.add("dark"))}function initReviewSystemBindModal(e){const t=e.querySelector(".init-review-modal-close"),r=e.querySelectorAll(".init-review-modal-stars"),i=e.querySelector(".init-review-modal-form"),n=window.InitReviewSystemData?.i18n||{validation_error:"Please select scores and write a review.",success:"Your review has been submitted!",error:"Submission failed. Please try again later."},d=window.InitReviewSystemData?.precheck||{enabled:!1,minLenWhitespaceCheck:20,repeatThreshold:8};t?.addEventListener("click",()=>{e.classList.remove("is-active")}),e.addEventListener("click",a=>{a.target===e&&e.classList.remove("is-active")}),r.forEach(a=>{const c=a.querySelectorAll(".star");c.forEach(l=>{const s=parseInt(l.dataset.value,10);l.addEventListener("mouseenter",()=>{c.forEach(o=>{o.classList.toggle("hovering",parseInt(o.dataset.value,10)<=s)})}),l.addEventListener("mouseleave",()=>{c.forEach(o=>o.classList.remove("hovering"))}),l.addEventListener("click",()=>{c.forEach(o=>{o.classList.toggle("active",parseInt(o.dataset.value,10)<=s)}),a.dataset.score=s,a.classList.remove("init-review-criteria-error"),clearInlineMsg(i)})})});let f=!1;i?.addEventListener("submit",async function(a){if(a.preventDefault(),f)return;clearInlineMsg(i),clearCriteriaErrors(r);const c=window.InitReviewSystemData||{},s=document.querySelector(".init-review-criteria-summary")?.dataset.postId,o=`init_criteria_reviewed_${s}`,u=i.querySelector("#init-review-content")?.value?.trim()||"",m={},y=[];if(r.forEach(v=>{const w=v.dataset.label?.trim(),g=v.dataset.optional==="1"||v.dataset.optional==="true",h=parseInt(v.dataset.score||"0",10);w&&(h>=1&&h<=5?m[w]=h:g||(y.push(w),v.classList.add("init-review-criteria-error")))}),!u){notifyError(n.validation_error||"Please select scores and write a review.",i);return}if(y.length>0){const v=n.rate_all_criteria?n.rate_all_criteria:`Please rate all required criteria: ${y.join(", ")}`;notifyError(v,i),e.querySelector(".init-review-criteria-error")?.scrollIntoView({behavior:"smooth",block:"center"});return}if(d?.enabled){const v=runJsPrechecks(u,d);if(v){notifyError(v,i);return}}f=!0;const p=i.querySelector('[type="submit"]');p&&(p.disabled=!0);try{const v=await fetch(`${c.rest_url}/submit-criteria-review`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-WP-Nonce":c.nonce||""},body:JSON.stringify({post_id:parseInt(s,10),review_content:u,scores:m})}),w=await v.json().catch(()=>({}));if(v.ok&&w?.success){c.is_logged_in||initReviewSystemStorage.set(o,String(w.review_id||"1")),notifySuccess(n.success,i),setTimeout(()=>{e.classList.remove("is-active")},1e3);const g=document.querySelector(".init-review-open-modal");if(g?.classList.add("is-disabled"),g?.setAttribute("disabled","disabled"),w.html){const h=document.querySelector(".init-review-feedback-list");h&&(document.querySelector(".init-review-no-feedback")?.remove(),h.insertAdjacentHTML("afterbegin",w.html))}updateReviewSummaryAfterSubmit(w.summary)}else console.warn("[Init Review] Submission failed:",w),notifyError(mapBackendErrorToMessage(w)||n.error,i)}catch(v){console.error("[Init Review] Network or server error:",v),notifyError(n.error,i)}finally{f=!1,p&&(p.disabled=!1)}})}function runJsPrechecks(e,t){const r=window.InitReviewSystemData?.i18n||{},i=Math.max(0,parseInt(t?.minLenWhitespaceCheck??20,10)),n=Math.max(2,parseInt(t?.repeatThreshold??8,10));if(e.length>=i&&!/\s/u.test(e))return r.no_whitespace||"Your review appears to contain no whitespace. Please rewrite it more naturally.";const d=e.toLowerCase().normalize("NFKC").match(/[\p{L}\p{N}]+/gu)||[];if(d.length){const f=Object.create(null);for(const a of d)if(f[a]=(f[a]||0)+1,f[a]>=n)return r.excessive_repetition||"Your review repeats the same word too many times."}return null}function mapBackendErrorToMessage(e){if(!e)return null;const t=window.InitReviewSystemData?.i18n||{},r=e.code||e?.data?.code,i=e.message;if(typeof i=="string"&&i.trim().length>0)return i;switch(r){case"invalid_data":return t.invalid_data||"Invalid request data.";case"login_required":return t.login_required||"Login required to submit review.";case"invalid_nonce":return t.invalid_nonce||"Invalid nonce.";case"no_valid_scores":return t.no_valid_scores||"No valid scores provided.";case"duplicate_review":return t.duplicate_review||"You have already submitted a review.";case"duplicate_ip":return t.duplicate_ip||"You have already submitted a review from this IP.";case"banned_word_detected":return t.banned_word_detected||"Your review contains banned words.";case"banned_phrase_detected":return t.banned_phrase_detected||"Your review contains banned phrases.";case"no_whitespace":return t.no_whitespace||"Your review appears to contain no whitespace. Please rewrite it more naturally.";case"excessive_repetition":return t.excessive_repetition||"Your review repeats the same word too many times.";case"db_error":return t.db_error||"Could not insert review.";default:return null}}function escapeHtml(e){return String(e).replace(/[&<>"']/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"})[t])}function updateReviewSummaryAfterSubmit(e){const t=document.querySelector(".init-review-criteria-summary");if(!t||!e)return;const r=window.InitReviewSystemData?.i18n||{review_label:"reviews"},i=parseFloat(e.overall_avg||0),n=e.breakdown||{},d=parseInt(e.total||0,10);t.dataset.totalReviews=d.toString(),t.dataset.aggregate=JSON.stringify(n),t.dataset.overallAvg=i.toString(),t.querySelectorAll(".init-review-criteria-breakdown-row").forEach(c=>{const l=c.dataset.label;if(!Object.prototype.hasOwnProperty.call(n,l))return;const s=parseFloat(n[l]),o=c.querySelector(".bar-fill"),u=c.querySelector(".value");o&&(o.style.width=`${s*20}%`),u&&(u.textContent=s.toFixed(1))});const a=t.querySelector(".init-review-score-box");if(a){const c=a.querySelector(".init-review-score-value"),l=a.querySelectorAll(".init-review-stars-line .star"),s=a.querySelector(".init-review-score-count");c&&(c.textContent=i.toFixed(1)),s&&(s.textContent=`${d} ${r.review_label}`),l.forEach((o,u)=>{o.classList.toggle("active",u+1<=Math.round(i))})}}function initReviewSystemCriteriaLoadMore(){const e=document.querySelector(".init-review-criteria-summary");if(!e)return;const t=parseInt(e.dataset.postId,10),r=e.querySelector(".init-review-feedback-list"),i=e.querySelector(".init-review-load-more");if(!i||!r||!t||!initReviewSystemBindOnce(i,"LoadMore"))return;let n=!1;i.addEventListener("click",async function(d){if(d.preventDefault(),n)return;const f=window.InitReviewSystemData||{},a=parseInt(i.dataset.page||"2",10),c=parseInt(i.dataset.per||"10",10);n=!0,i.setAttribute("aria-busy","true");try{const s=await(await fetch(`${f.rest_url}/get-criteria-reviews?post_id=${t}&page=${a}&per_page=${c}`,{credentials:"same-origin"})).json();if(!s.success||!Array.isArray(s.reviews)){console.warn("[Init Review] Failed to load more reviews:",s);return}const o=s.reviews.map(u=>u.html||"").join("");o&&r.insertAdjacentHTML("beforeend",o),a>=s.max_page?i.style.display="none":i.dataset.page=(a+1).toString()}catch(l){console.error("[Init Review] AJAX load error:",l)}finally{n=!1,i.removeAttribute("aria-busy")}})}function showInlineMsg(e,t,r="error"){if(!e)return;const i=e.querySelector('[type="submit"], .init-review-submit');let n=e.querySelector(".init-review-inline-msg");n||(n=document.createElement("div"),n.className="init-review-inline-msg",i&&i.parentNode?i.insertAdjacentElement("afterend",n):e.appendChild(n)),n.innerHTML=`
-        <div class="init-inline-msg init-inline-${escapeHtml(r)}" role="alert" aria-live="polite">
-            ${escapeHtml(String(t||""))}
+// === Init Review System — front-end ===
+// v2.0.2:
+// - Xoá review xong người dùng có thể viết lại: nút "Viết review" không còn bị khoá mãi bởi cờ
+//   localStorage cũ. Người đã đăng nhập dùng trạng thái do server render; khách thì cờ cục bộ
+//   được đối chiếu với server (review còn tồn tại không) rồi mới khoá.
+// v2.0.1:
+// - Khởi tạo được cả khi script bị defer/delay bởi plugin tối ưu (DOMContentLoaded đã qua).
+// - Mỗi phần tử chỉ được gắn event đúng 1 lần, kể cả khi bắn lại
+//   'init-review-system:criteria-loaded' (trước đây có thể gửi review 2 lần).
+// - localStorage bị chặn (Safari private, chính sách trình duyệt) không còn làm vỡ script.
+// - Các hàm global cũ được giữ nguyên tên và cách dùng.
+
+// ==== Helpers dùng chung ====
+function initReviewSystemOnReady(fn) {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', fn);
+    } else {
+        fn();
+    }
+}
+
+const initReviewSystemStorage = {
+    get(key) {
+        try {
+            return window.localStorage.getItem(key);
+        } catch (e) {
+            return null;
+        }
+    },
+    set(key, value) {
+        try {
+            window.localStorage.setItem(key, value);
+        } catch (e) {
+            // Bỏ qua: không lưu được thì chỉ mất cờ "đã vote" phía client.
+        }
+    },
+    remove(key) {
+        try {
+            window.localStorage.removeItem(key);
+        } catch (e) {
+            // Bỏ qua.
+        }
+    }
+};
+
+// Đánh dấu phần tử đã được gắn event; trả về false nếu đã gắn từ trước.
+function initReviewSystemBindOnce(el, key) {
+    if (!el) return false;
+    const flag = 'irsBound' + key;
+    if (el.dataset[flag] === '1') return false;
+    el.dataset[flag] = '1';
+    return true;
+}
+
+// === Review 5 sao (chống spam click + double click + pending .hovering bền vững) ===
+function initReviewSystemVoteBlocks(root) {
+    (root || document).querySelectorAll('.init-review-system').forEach(block => {
+        if (initReviewSystemBindOnce(block, 'Vote')) {
+            initReviewSystemVoteBlock(block);
+        }
+    });
+}
+
+function initReviewSystemVoteBlock(block) {
+    const postId     = parseInt(block.dataset.postId, 10);
+    const stars      = block.querySelectorAll('.star');
+    const info       = block.querySelector('.init-review-info');
+    const localKey   = `init_review_voted_${postId}`;
+    const needDouble = !!(window.InitReviewSystemData && InitReviewSystemData.double_click_to_rate);
+
+    let voted        = !!initReviewSystemStorage.get(localKey);
+    let avgScore     = getAverageScore(info);
+    let isSubmitting = false; // Chống spam submit.
+
+    // Trạng thái "chờ xác nhận" cho double click.
+    let pendingValue = null;
+    let pendingAt    = 0;
+    let pendingTimer = null;
+    const PENDING_MS = 2200;
+
+    const clearPending = () => {
+        pendingValue = null;
+        pendingAt = 0;
+        if (pendingTimer) {
+            clearTimeout(pendingTimer);
+            pendingTimer = null;
+        }
+    };
+
+    highlightStars(stars, Math.round(avgScore));
+
+    if (!canVote(voted)) {
+        block.classList.add('init-review-disabled');
+        disableStars(stars);
+    }
+
+    stars.forEach(star => {
+        const value = parseInt(star.dataset.value, 10);
+
+        star.addEventListener('mouseenter', () => {
+            // Khi đang pending thì không cho hover phá .hovering.
+            if (pendingValue !== null) return;
+            highlightStars(stars, value, 'hovering');
+        });
+
+        star.addEventListener('mouseleave', () => {
+            // Khi đang pending thì giữ nguyên .hovering.
+            if (pendingValue !== null) return;
+            clearStars(stars, 'hovering');
+            highlightStars(stars, Math.round(avgScore), 'active');
+        });
+
+        star.addEventListener('click', () => {
+            // Đã vote rồi hoặc đang gửi request thì thôi.
+            if (!canVote(voted) || isSubmitting) return;
+
+            if (needDouble) {
+                const now = Date.now();
+
+                // Lần 1 → pending (hoặc đổi chọn / hết hạn pending trước đó).
+                if (pendingValue !== value || (now - pendingAt) > PENDING_MS) {
+                    pendingValue = value;
+                    pendingAt = now;
+
+                    clearStars(stars, 'hovering');
+                    clearStars(stars, 'active');
+                    highlightStars(stars, value, 'hovering');
+
+                    if (pendingTimer) clearTimeout(pendingTimer);
+                    pendingTimer = setTimeout(() => {
+                        clearPending();
+                        clearStars(stars, 'hovering');
+                        highlightStars(stars, Math.round(avgScore), 'active');
+                    }, PENDING_MS);
+
+                    return; // Chưa submit, chờ click lần 2.
+                }
+
+                // Lần 2 → confirm & submit.
+                clearPending();
+                clearStars(stars, 'hovering');
+            }
+
+            isSubmitting = true; // Khóa mọi click tiếp theo.
+
+            submitVote(postId, value, stars, block, info, localKey, {
+                onSuccess: newScore => {
+                    avgScore = newScore;
+                    voted = true;
+                    clearPending();
+                    clearStars(stars, 'hovering');
+                },
+                onFinally: () => {
+                    // Thành công: canVote() trả false + block đã disable. Lỗi: cho bấm lại.
+                    isSubmitting = false;
+                }
+            });
+        });
+    });
+}
+
+function submitVote(postId, value, stars, block, info, localKey, callbacks = {}) {
+    const { onSuccess, onError, onFinally } = callbacks;
+    const data = window.InitReviewSystemData || {};
+
+    fetch(`${data.rest_url}/vote`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-WP-Nonce': data.nonce || ''
+        },
+        body: JSON.stringify({ post_id: postId, score: value })
+    })
+    .then(async res => {
+        const payload = await res.json().catch(() => ({}));
+
+        if (!res.ok || !payload.success) {
+            // DUPLICATE IP → coi như đã vote.
+            if (payload?.code === 'duplicate_ip' || res.status === 429) {
+                initReviewSystemStorage.set(localKey, value);
+                highlightStars(stars, value);
+                disableStars(stars);
+                block.classList.add('init-review-disabled');
+
+                if (typeof onSuccess === 'function') {
+                    // Không có score mới → giữ avg cũ.
+                    onSuccess(getAverageScore(info));
+                }
+                return;
+            }
+
+            // Lỗi khác → vẫn cho vote lại.
+            console.warn('[InitReviewSystem] Vote failed:', payload);
+            if (typeof onError === 'function') onError(payload);
+            return;
+        }
+
+        const score = parseFloat(payload.score) || 0;
+
+        initReviewSystemStorage.set(localKey, value);
+        if (info) {
+            info.innerHTML = `<strong>${score.toFixed(1)}</strong><sub>/5</sub> (${escapeHtml(payload.total_votes)})`;
+        }
+
+        highlightStars(stars, Math.round(score));
+        disableStars(stars);
+        block.classList.add('init-review-disabled');
+
+        if (typeof onSuccess === 'function') onSuccess(score);
+    })
+    .catch(err => {
+        console.error('[InitReviewSystem] API error:', err);
+        if (typeof onError === 'function') onError(err);
+    })
+    .finally(() => {
+        if (typeof onFinally === 'function') onFinally();
+    });
+}
+
+function canVote(voted) {
+    const d = window.InitReviewSystemData || {};
+    if (voted) return false;
+    if (d.require_login && !d.is_logged_in) return false;
+    return true;
+}
+
+function getAverageScore(el) {
+    if (!el) return 0;
+    const match = el.textContent.trim().match(/^([\d.]+)/);
+    return match ? parseFloat(match[1]) : 0;
+}
+
+function highlightStars(stars, value, cls = 'active') {
+    stars.forEach(star => {
+        const v = parseInt(star.dataset.value, 10);
+        star.classList.toggle(cls, v <= value);
+    });
+}
+
+function clearStars(stars, cls = 'active') {
+    stars.forEach(star => star.classList.remove(cls));
+}
+
+function disableStars(stars) {
+    stars.forEach(star => { star.style.pointerEvents = 'none'; });
+}
+
+// Hỏi server review (của khách) còn tồn tại không. Trả về true/false, hoặc null nếu không
+// xác định được (lỗi mạng...) — khi đó giữ nguyên trạng thái khoá.
+async function initReviewSystemVerifyGuestReview(data, postId, reviewId) {
+    try {
+        const url = `${data.rest_url}/criteria-review-status?post_id=${encodeURIComponent(postId)}&review_id=${encodeURIComponent(reviewId)}`;
+        const response = await fetch(url, { credentials: 'same-origin' });
+        if (!response.ok) return null;
+        const result = await response.json();
+        return !!result?.exists;
+    } catch (e) {
+        return null;
+    }
+}
+
+// === Review nhiều tiêu chí ===
+// Hàm riêng (không gắn thẳng vào DOMContentLoaded) để nơi khác (vd: theme
+// lazy-load tab Review qua AJAX) có thể gọi lại sau khi khối
+// `.init-review-criteria-summary` được chèn vào DOM — chỉ cần bắn CustomEvent
+// 'init-review-system:criteria-loaded' trên document. Gọi lại nhiều lần là an
+// toàn: phần tử nào đã được gắn event thì bỏ qua.
+function initReviewSystemCriteriaModal() {
+    const modal      = document.getElementById('init-review-modal');
+    const openBtn    = document.querySelector('.init-review-open-modal');
+    const summaryEl  = document.querySelector('.init-review-criteria-summary');
+    const postId     = summaryEl?.dataset.postId;
+    const localKey   = `init_criteria_reviewed_${postId}`;
+    const data       = window.InitReviewSystemData || {};
+
+    const isLoggedIn   = !!data.is_logged_in;
+
+    // Trạng thái nút do server render (đã tính cả "đã review chưa" lẫn "bắt buộc đăng nhập")
+    // là nguồn đúng nhất; chỉ ghi nhận ở lần chạy đầu, vì sau đó script có thể tự khoá nút.
+    if (openBtn && openBtn.dataset.irsServerLocked === undefined) {
+        openBtn.dataset.irsServerLocked = openBtn.hasAttribute('disabled') ? '1' : '0';
+    }
+    const serverLocked = openBtn?.dataset.irsServerLocked === '1';
+
+    const lockBtn = () => {
+        openBtn?.classList.add('is-disabled');
+        openBtn?.setAttribute('disabled', 'disabled');
+    };
+    const unlockBtn = () => {
+        openBtn?.classList.remove('is-disabled');
+        openBtn?.removeAttribute('disabled');
+    };
+
+    if (isLoggedIn) {
+        // Server biết chính xác user đã review hay chưa — cờ localStorage cũ (có thể đã
+        // lỗi thời sau khi review bị xoá) không được phép khoá nút.
+        initReviewSystemStorage.remove(localKey);
+    } else if (!serverLocked && postId) {
+        const stored = initReviewSystemStorage.get(localKey);
+        if (stored && /^\d+$/.test(stored)) {
+            // Khách đã review: khoá tạm rồi hỏi server review đó còn không.
+            lockBtn();
+            initReviewSystemVerifyGuestReview(data, postId, stored).then(exists => {
+                if (exists === false) {
+                    initReviewSystemStorage.remove(localKey);
+                    unlockBtn();
+                }
+            });
+        } else if (stored) {
+            // Cờ định dạng cũ ('1', không có ID) — không thể đối chiếu, bỏ đi.
+            initReviewSystemStorage.remove(localKey);
+        }
+    }
+
+    if (initReviewSystemBindOnce(openBtn, 'Open')) {
+        openBtn.addEventListener('click', () => {
+            if (openBtn.hasAttribute('disabled')) return;
+            const currentModal = document.getElementById('init-review-modal');
+            currentModal?.classList.add('is-active');
+            clearInlineMsg(currentModal?.querySelector('.init-review-modal-form'));
+        });
+    }
+
+    if (initReviewSystemBindOnce(modal, 'Modal')) {
+        initReviewSystemBindModal(modal);
+    }
+
+    // Phím Escape: chỉ gắn 1 listener cho cả trang.
+    if (initReviewSystemBindOnce(document.documentElement, 'Escape')) {
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.init-review-modal.is-active').forEach(m => m.classList.remove('is-active'));
+            }
+        });
+    }
+
+    applyInitReviewTheme(summaryEl, modal);
+}
+
+function applyInitReviewTheme(summaryEl, modal) {
+    const config = window.InitPluginSuiteReviewSystemConfig || {};
+    let theme = config.theme;
+
+    if (!theme || theme === 'auto') {
+        const prefersDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        const stored = initReviewSystemStorage.get('darkMode');
+        const isDark = stored === 'true' || (stored === null && prefersDark);
+        theme = isDark ? 'dark' : 'light';
+    }
+
+    if (theme === 'dark') {
+        summaryEl?.classList.add('dark');
+        modal?.classList.add('dark');
+    }
+}
+
+function initReviewSystemBindModal(modal) {
+    const closeBtn   = modal.querySelector('.init-review-modal-close');
+    const starsGroup = modal.querySelectorAll('.init-review-modal-stars');
+    const form       = modal.querySelector('.init-review-modal-form');
+    const i18n       = window.InitReviewSystemData?.i18n || {
+        validation_error: 'Please select scores and write a review.',
+        success: 'Your review has been submitted!',
+        error: 'Submission failed. Please try again later.'
+    };
+    const precheckCfg = window.InitReviewSystemData?.precheck || { enabled: false, minLenWhitespaceCheck: 20, repeatThreshold: 8 };
+
+    closeBtn?.addEventListener('click', () => {
+        modal.classList.remove('is-active');
+    });
+
+    modal.addEventListener('click', e => {
+        if (e.target === modal) {
+            modal.classList.remove('is-active');
+        }
+    });
+
+    // Gắn event cho sao của từng tiêu chí — 1 lần duy nhất (trước đây bị gắn 2 lần).
+    starsGroup.forEach(group => {
+        const stars = group.querySelectorAll('.star');
+
+        stars.forEach(star => {
+            const value = parseInt(star.dataset.value, 10);
+
+            star.addEventListener('mouseenter', () => {
+                stars.forEach(s => {
+                    s.classList.toggle('hovering', parseInt(s.dataset.value, 10) <= value);
+                });
+            });
+
+            star.addEventListener('mouseleave', () => {
+                stars.forEach(s => s.classList.remove('hovering'));
+            });
+
+            star.addEventListener('click', () => {
+                stars.forEach(s => {
+                    s.classList.toggle('active', parseInt(s.dataset.value, 10) <= value);
+                });
+                group.dataset.score = value;
+                group.classList.remove('init-review-criteria-error');
+                clearInlineMsg(form); // Xoá báo lỗi chung nếu có.
+            });
+        });
+    });
+
+    let isSubmitting = false;
+
+    form?.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (isSubmitting) return;
+
+        clearInlineMsg(form);
+        clearCriteriaErrors(starsGroup);
+
+        const data          = window.InitReviewSystemData || {};
+        const summaryEl     = document.querySelector('.init-review-criteria-summary');
+        const postId        = summaryEl?.dataset.postId;
+        const localKey      = `init_criteria_reviewed_${postId}`;
+        const reviewContent = form.querySelector('#init-review-content')?.value?.trim() || '';
+        const scores = {};
+        const missingRequired = [];
+
+        // Thu thập điểm + tìm tiêu chí bắt buộc chưa chọn.
+        starsGroup.forEach(group => {
+            const label = group.dataset.label?.trim();
+            const isOptional = group.dataset.optional === '1' || group.dataset.optional === 'true';
+            const score = parseInt(group.dataset.score || '0', 10);
+
+            if (label) {
+                if (score >= 1 && score <= 5) {
+                    scores[label] = score;
+                } else if (!isOptional) {
+                    missingRequired.push(label);
+                    group.classList.add('init-review-criteria-error');
+                }
+            }
+        });
+
+        // Validate trước, chưa bật isSubmitting.
+        if (!reviewContent) {
+            notifyError((i18n.validation_error || 'Please select scores and write a review.'), form);
+            return;
+        }
+        if (missingRequired.length > 0) {
+            const msg = i18n.rate_all_criteria
+                ? i18n.rate_all_criteria
+                : `Please rate all required criteria: ${missingRequired.join(', ')}`;
+            notifyError(msg, form);
+            modal.querySelector('.init-review-criteria-error')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+
+        if (precheckCfg?.enabled) {
+            const precheckError = runJsPrechecks(reviewContent, precheckCfg);
+            if (precheckError) {
+                notifyError(precheckError, form);
+                return;
+            }
+        }
+
+        // Tới đây mới chặn double submit.
+        isSubmitting = true;
+        const submitBtn = form.querySelector('[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+
+        try {
+            const response = await fetch(`${data.rest_url}/submit-criteria-review`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-WP-Nonce': data.nonce || ''
+                },
+                body: JSON.stringify({
+                    post_id: parseInt(postId, 10),
+                    review_content: reviewContent,
+                    scores: scores
+                })
+            });
+
+            const result = await response.json().catch(() => ({}));
+
+            if (response.ok && result?.success) {
+                // Chỉ khách mới cần cờ cục bộ (lưu ID review để đối chiếu lại với server).
+                // Người đã đăng nhập: server tự biết, nên không lưu.
+                if (!data.is_logged_in) {
+                    initReviewSystemStorage.set(localKey, String(result.review_id || '1'));
+                }
+                notifySuccess(i18n.success, form);
+
+                setTimeout(() => {
+                    modal.classList.remove('is-active');
+                }, 1000);
+
+                const openBtn = document.querySelector('.init-review-open-modal');
+                openBtn?.classList.add('is-disabled');
+                openBtn?.setAttribute('disabled', 'disabled');
+
+                if (result.html) {
+                    const wrapper = document.querySelector('.init-review-feedback-list');
+                    if (wrapper) {
+                        document.querySelector('.init-review-no-feedback')?.remove();
+                        wrapper.insertAdjacentHTML('afterbegin', result.html);
+                    }
+                }
+                updateReviewSummaryAfterSubmit(result.summary);
+            } else {
+                console.warn('[Init Review] Submission failed:', result);
+                notifyError(mapBackendErrorToMessage(result) || i18n.error, form);
+            }
+        } catch (err) {
+            console.error('[Init Review] Network or server error:', err);
+            notifyError(i18n.error, form);
+        } finally {
+            isSubmitting = false;
+            if (submitBtn) submitBtn.disabled = false;
+        }
+    });
+}
+
+// ==== JS Prechecks (đồng bộ rule với backend qua thresholds) ====
+function runJsPrechecks(text, cfg) {
+    const i18n = window.InitReviewSystemData?.i18n || {};
+    const minLen = Math.max(0, parseInt(cfg?.minLenWhitespaceCheck ?? 20, 10));
+    const repeatThreshold = Math.max(2, parseInt(cfg?.repeatThreshold ?? 8, 10));
+
+    // 1) Không có khoảng trắng (khi đủ dài).
+    if ((text.length >= minLen) && !/\s/u.test(text)) {
+        return i18n.no_whitespace
+            || 'Your review appears to contain no whitespace. Please rewrite it more naturally.';
+    }
+
+    // 2) Lặp từ quá nhiều.
+    const tokens = (text.toLowerCase().normalize('NFKC').match(/[\p{L}\p{N}]+/gu) || []);
+    if (tokens.length) {
+        const freq = Object.create(null);
+        for (const t of tokens) {
+            freq[t] = (freq[t] || 0) + 1;
+            if (freq[t] >= repeatThreshold) {
+                return i18n.excessive_repetition
+                    || 'Your review repeats the same word too many times.';
+            }
+        }
+    }
+
+    // Không check blacklist ở JS (chỉ backend xử lý).
+    return null;
+}
+
+function mapBackendErrorToMessage(payload) {
+    if (!payload) return null;
+    const i18n = window.InitReviewSystemData?.i18n || {};
+    const code = payload.code || payload?.data?.code;
+    const message = payload.message;
+
+    // Ưu tiên message từ server (đã dịch).
+    if (typeof message === 'string' && message.trim().length > 0) return message;
+
+    // Fallback theo code -> i18n -> chuỗi mặc định.
+    switch (code) {
+        case 'invalid_data':           return i18n.invalid_data           || 'Invalid request data.';
+        case 'login_required':         return i18n.login_required         || 'Login required to submit review.';
+        case 'invalid_nonce':          return i18n.invalid_nonce          || 'Invalid nonce.';
+        case 'no_valid_scores':        return i18n.no_valid_scores        || 'No valid scores provided.';
+        case 'duplicate_review':       return i18n.duplicate_review       || 'You have already submitted a review.';
+        case 'duplicate_ip':           return i18n.duplicate_ip           || 'You have already submitted a review from this IP.';
+        case 'banned_word_detected':   return i18n.banned_word_detected   || 'Your review contains banned words.';
+        case 'banned_phrase_detected': return i18n.banned_phrase_detected || 'Your review contains banned phrases.';
+        case 'no_whitespace':          return i18n.no_whitespace          || 'Your review appears to contain no whitespace. Please rewrite it more naturally.';
+        case 'excessive_repetition':   return i18n.excessive_repetition   || 'Your review repeats the same word too many times.';
+        case 'db_error':               return i18n.db_error               || 'Could not insert review.';
+        default: return null;
+    }
+}
+
+// Loại bỏ các kí tự HTML.
+function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    })[m]);
+}
+
+// Cập nhật điểm số sau khi gửi — dùng summary THẬT trả về từ server
+// (overall_avg/breakdown/total tính trực tiếp từ DB ngay sau khi insert).
+function updateReviewSummaryAfterSubmit(summary) {
+    const wrapper = document.querySelector('.init-review-criteria-summary');
+    if (!wrapper || !summary) return;
+
+    const i18n = window.InitReviewSystemData?.i18n || {
+        review_label: 'reviews',
+    };
+
+    const overallAvg = parseFloat(summary.overall_avg || 0);
+    const breakdown = summary.breakdown || {};
+    const totalReviews = parseInt(summary.total || 0, 10);
+
+    wrapper.dataset.totalReviews = totalReviews.toString();
+    wrapper.dataset.aggregate = JSON.stringify(breakdown);
+    wrapper.dataset.overallAvg = overallAvg.toString();
+
+    // Cập nhật từng tiêu chí (breakdown). So khớp data-label trực tiếp thay vì
+    // dựng selector (CSS.escape không có ở một số trình duyệt cũ).
+    const rows = wrapper.querySelectorAll('.init-review-criteria-breakdown-row');
+    rows.forEach(row => {
+        const label = row.dataset.label;
+        if (!Object.prototype.hasOwnProperty.call(breakdown, label)) return;
+
+        const avg = parseFloat(breakdown[label]);
+        const bar = row.querySelector('.bar-fill');
+        const value = row.querySelector('.value');
+        if (bar) bar.style.width = `${avg * 20}%`;
+        if (value) value.textContent = avg.toFixed(1);
+    });
+
+    // Cập nhật UI tổng.
+    const scoreBox = wrapper.querySelector('.init-review-score-box');
+    if (scoreBox) {
+        const avgEl = scoreBox.querySelector('.init-review-score-value');
+        const stars = scoreBox.querySelectorAll('.init-review-stars-line .star');
+        const count = scoreBox.querySelector('.init-review-score-count');
+
+        if (avgEl) avgEl.textContent = overallAvg.toFixed(1);
+        if (count) count.textContent = `${totalReviews} ${i18n.review_label}`;
+
+        stars.forEach((star, index) => {
+            star.classList.toggle('active', index + 1 <= Math.round(overallAvg));
+        });
+    }
+}
+
+// Phân trang — cùng lý do như initReviewSystemCriteriaModal(): có thể gọi lại
+// khi widget được lazy-load qua AJAX.
+function initReviewSystemCriteriaLoadMore() {
+    const wrapper = document.querySelector('.init-review-criteria-summary');
+    if (!wrapper) return;
+
+    const postId = parseInt(wrapper.dataset.postId, 10);
+    const listContainer = wrapper.querySelector('.init-review-feedback-list');
+    const loadMoreBtn = wrapper.querySelector('.init-review-load-more');
+
+    if (!loadMoreBtn || !listContainer || !postId) return;
+    if (!initReviewSystemBindOnce(loadMoreBtn, 'LoadMore')) return;
+
+    let isLoading = false; // Chặn bấm liên tục làm tải trùng 1 trang.
+
+    loadMoreBtn.addEventListener('click', async function (e) {
+        e.preventDefault();
+        if (isLoading) return;
+
+        const data = window.InitReviewSystemData || {};
+        const currentPage = parseInt(loadMoreBtn.dataset.page || '2', 10);
+        const perPage = parseInt(loadMoreBtn.dataset.per || '10', 10);
+
+        isLoading = true;
+        loadMoreBtn.setAttribute('aria-busy', 'true');
+
+        try {
+            const response = await fetch(`${data.rest_url}/get-criteria-reviews?post_id=${postId}&page=${currentPage}&per_page=${perPage}`, {
+                credentials: 'same-origin'
+            });
+            const result = await response.json();
+
+            if (!result.success || !Array.isArray(result.reviews)) {
+                console.warn('[Init Review] Failed to load more reviews:', result);
+                return;
+            }
+
+            const html = result.reviews.map(review => review.html || '').join('');
+            if (html) {
+                listContainer.insertAdjacentHTML('beforeend', html);
+            }
+
+            // Tăng trang + kiểm tra trang cuối.
+            if (currentPage >= result.max_page) {
+                loadMoreBtn.style.display = 'none';
+            } else {
+                loadMoreBtn.dataset.page = (currentPage + 1).toString();
+            }
+        } catch (err) {
+            console.error('[Init Review] AJAX load error:', err);
+        } finally {
+            isLoading = false;
+            loadMoreBtn.removeAttribute('aria-busy');
+        }
+    });
+}
+
+// ==== Helpers: inline notify ngay sau nút submit ====
+function showInlineMsg(formEl, msg, type = 'error') {
+    if (!formEl) return;
+    const submitBtn = formEl.querySelector('[type="submit"], .init-review-submit');
+    let holder = formEl.querySelector('.init-review-inline-msg');
+
+    if (!holder) {
+        holder = document.createElement('div');
+        holder.className = 'init-review-inline-msg';
+        if (submitBtn && submitBtn.parentNode) {
+            submitBtn.insertAdjacentElement('afterend', holder);
+        } else {
+            formEl.appendChild(holder);
+        }
+    }
+
+    holder.innerHTML = `
+        <div class="init-inline-msg init-inline-${escapeHtml(type)}" role="alert" aria-live="polite">
+            ${escapeHtml(String(msg || ''))}
         </div>
-    `}function clearInlineMsg(e){const t=e?.querySelector(".init-review-inline-msg");t&&(t.innerHTML="")}function clearCriteriaErrors(e){e?.forEach(t=>t.classList.remove("init-review-criteria-error"))}function notifyError(e,t){showInlineMsg(t||document.querySelector(".init-review-modal-form"),e,"error")}function notifySuccess(e,t){showInlineMsg(t||document.querySelector(".init-review-modal-form"),e,"success")}function initReviewSystemAll(){initReviewSystemVoteBlocks(),initReviewSystemCriteriaModal(),initReviewSystemCriteriaLoadMore()}initReviewSystemOnReady(initReviewSystemAll),document.addEventListener("init-review-system:criteria-loaded",initReviewSystemAll);
+    `;
+}
+
+function clearInlineMsg(formEl) {
+    const holder = formEl?.querySelector('.init-review-inline-msg');
+    if (holder) holder.innerHTML = '';
+}
+
+// Helper xoá class lỗi cho toàn bộ nhóm.
+function clearCriteriaErrors(nodeList) {
+    nodeList?.forEach(g => g.classList.remove('init-review-criteria-error'));
+}
+
+// Backward-compatible wrappers.
+function notifyError(msg, formEl)  { showInlineMsg(formEl || document.querySelector('.init-review-modal-form'), msg, 'error'); }
+function notifySuccess(msg, formEl){ showInlineMsg(formEl || document.querySelector('.init-review-modal-form'), msg, 'success'); }
+
+// ==== Khởi tạo ====
+function initReviewSystemAll() {
+    initReviewSystemVoteBlocks();
+    initReviewSystemCriteriaModal();
+    initReviewSystemCriteriaLoadMore();
+}
+
+initReviewSystemOnReady(initReviewSystemAll);
+document.addEventListener('init-review-system:criteria-loaded', initReviewSystemAll);
